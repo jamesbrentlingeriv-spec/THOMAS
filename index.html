@@ -66,6 +66,7 @@
       <div class="overlay-actions">
         <button id="play-btn" type="button">Tap to Explore Sodor</button>
         <button id="install-pwa-btn" class="install-pwa-btn hidden" type="button">Install App</button>
+        <button id="menu-music-btn" class="music-pill-btn" type="button">Music: ON</button>
       </div>
       <p id="ios-pwa-hint" class="ios-pwa-hint hidden">On iPhone / iPad: tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong> to install!</p>
     </div>
@@ -80,9 +81,12 @@
       <div id="location-desc" class="location-sub">Tidmouth Roundhouse &amp; Yard</div>
     </div>
 
-    <!-- Top Right: Mode Pill & Desktop Mini Hints -->
+    <!-- Top Right: Mode Pill, Music Toggle & Desktop Mini Hints -->
     <div class="hud-mode">
-      <span id="player-mode-badge" class="mode-badge on-foot">ON FOOT — SAGE</span>
+      <div class="top-right-row">
+        <button id="hud-music-btn" class="hud-music-btn" type="button" aria-label="Toggle Music">Music: ON</button>
+        <span id="player-mode-badge" class="mode-badge on-foot">ON FOOT — SAGE</span>
+      </div>
       <div class="mini-hints desktop-only">
         <span><kbd>E</kbd> Interact</span>
         <span><kbd>T</kbd> Talk</span>

@@ -44,6 +44,23 @@ export class ThomasTrain {
     this.whistleLocalPos = new THREE.Vector3(0, 3.15, -0.45);
     this.locoHalfLength = 3.5;
 
+    // Exterior GLB wrapper vs First-Person Driver Cabin Interior
+    this.exteriorWrapper = null;
+    this.inCabinMode = false;
+    this.cabinViewGroup = new THREE.Group();
+    this.cabinViewGroup.visible = false;
+    this.chassisPivot.add(this.cabinViewGroup);
+
+    this.cabinEyeLocal = new THREE.Vector3(0, 2.34, -0.86);
+    this.cabinFunnelLocal = new THREE.Vector3(0, 2.72, 2.42);
+    this.cabinWhistleLocal = new THREE.Vector3(0, 2.36, 0.82);
+    this.cabinSpeedNeedle = null;
+    this.cabinPressureNeedle = null;
+    this.cabinRegulatorDial = null;
+    this.cabinThrottlePivot = null;
+    this.cabinFlames = [];
+    this.cabinFireLight = null;
+
     // Coupled Open-Top Wooden Passenger Coach
     this.coachHalfLength = 2.25;
     this.couplingGap = 0.95;
@@ -60,6 +77,7 @@ export class ThomasTrain {
     this.smokeSpawnAccum = 0;
     this.whistleBurstTimer = 0;
 
+    this._buildCabinInteriorView();
     this._buildPassengerCoach();
     this._buildCouplingDrawbar();
     this._initSmokePool();
@@ -177,6 +195,8 @@ export class ThomasTrain {
       -rawCenter.z
     );
 
+    this.exteriorWrapper = normWrapper;
+    this.exteriorWrapper.visible = !this.inCabinMode;
     this.chassisPivot.add(normWrapper);
     this.chassisPivot.updateMatrixWorld(true);
 
@@ -331,6 +351,7 @@ export class ThomasTrain {
 
   _buildFallbackThomas() {
     // Only used if ./thomas.glb is missing
+    const fallbackGroup = new THREE.Group();
     const blue = new THREE.MeshStandardMaterial({ color: 0x1e78d6, roughness: 0.45 });
     const red = new THREE.MeshStandardMaterial({ color: 0xe03a3c, roughness: 0.5 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.6 });
@@ -352,9 +373,459 @@ export class ThomasTrain {
     frame.position.set(0, 0.65, -0.2);
     frame.castShadow = true;
 
-    this.chassisPivot.add(boiler, cab, funnel, frame);
+    fallbackGroup.add(boiler, cab, funnel, frame);
+    this.exteriorWrapper = fallbackGroup;
+    this.exteriorWrapper.visible = !this.inCabinMode;
+    this.chassisPivot.add(fallbackGroup);
     this.funnelLocalPos.set(0, 3.1, 1.9);
     this.locoHalfLength = 2.9;
+  }
+
+  _createGaugeDialTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fdfaf0';
+    ctx.beginPath();
+    ctx.arc(64, 64, 60, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#222831';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI * 0.75 + (i / 10) * Math.PI * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44);
+      ctx.lineTo(64 + Math.cos(a) * 55, 64 + Math.sin(a) * 55);
+      ctx.stroke();
+    }
+    // Red high-pressure arc
+    ctx.strokeStyle = '#d93434';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(64, 64, 49, Math.PI * 1.85, Math.PI * 2.25);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createPinstripeSleeveTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#3b5984';
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = '#1f3352';
+    for (let x = 0; x < 64; x += 8) {
+      ctx.fillRect(x, 0, 3, 64);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  // Build Thomas's Detailed 3D First-Person Driver Cabin & Forward Boiler View!
+  _buildCabinInteriorView() {
+    const cab = this.cabinViewGroup;
+
+    const thomasBlue = new THREE.MeshStandardMaterial({ color: 0x2484d6, roughness: 0.46, metalness: 0.12 });
+    const cabBlueDark = new THREE.MeshStandardMaterial({ color: 0x1c6eb8, roughness: 0.55, metalness: 0.15 });
+    const redStripeMat = new THREE.MeshStandardMaterial({ color: 0xdf3434, roughness: 0.42, metalness: 0.15 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xdba83b, roughness: 0.28, metalness: 0.78 });
+    const copperMat = new THREE.MeshStandardMaterial({ color: 0xc86d3b, roughness: 0.34, metalness: 0.72 });
+    const ironBlack = new THREE.MeshStandardMaterial({ color: 0x1f242b, roughness: 0.62, metalness: 0.45 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b0, roughness: 0.35, metalness: 0.78 });
+    const woodRoofMat = new THREE.MeshStandardMaterial({ color: 0x7c5333, roughness: 0.85 });
+    const woodRoofAlt = new THREE.MeshStandardMaterial({ color: 0x6b4528, roughness: 0.88 });
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.72 });
+    const sleeveMat = new THREE.MeshStandardMaterial({ map: this._createPinstripeSleeveTexture(), roughness: 0.8 });
+
+    // =========================================================
+    // 1. EXTERIOR FORWARD BOILER, DOME, BRASS WHISTLES & FUNNEL
+    //    (Seen directly through the panoramic front cab window!)
+    // =========================================================
+    const boilerLen = 2.65;
+    const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, boilerLen, 28), thomasBlue);
+    boiler.rotation.x = Math.PI * 0.5;
+    boiler.position.set(0, 1.54, 1.56);
+    boiler.castShadow = true;
+    boiler.receiveShadow = true;
+    cab.add(boiler);
+
+    // Red Boiler Bands
+    [0.72, 1.38, 1.98].forEach((bz) => {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.525, 0.018, 10, 32), redStripeMat);
+      band.position.set(0, 1.54, bz);
+      cab.add(band);
+    });
+
+    // Black Smokebox & Iconic Flared Black Funnel at the front!
+    const smokebox = new THREE.Mesh(new THREE.CylinderGeometry(0.535, 0.535, 0.62, 28), ironBlack);
+    smokebox.rotation.x = Math.PI * 0.5;
+    smokebox.position.set(0, 1.54, 2.58);
+    cab.add(smokebox);
+
+    const funnelBase = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.175, 0.62, 20), ironBlack);
+    funnelBase.position.set(0, 2.34, 2.42);
+    cab.add(funnelBase);
+
+    const funnelRim = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.028, 10, 20), ironBlack);
+    funnelRim.rotation.x = Math.PI * 0.5;
+    funnelRim.position.set(0, 2.65, 2.42);
+    cab.add(funnelRim);
+
+    // Royal-Blue Rounded Steam Dome
+    const domeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.28, 20), thomasBlue);
+    domeBody.position.set(0, 2.15, 1.38);
+    const domeCap = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), thomasBlue);
+    domeCap.position.set(0, 2.29, 1.38);
+    cab.add(domeBody, domeCap);
+
+    // Twin Polished Gold-Brass Whistles / Safety Valves in front of the window!
+    [-0.085, 0.085].forEach((wx, idx) => {
+      const h = idx === 0 ? 0.28 : 0.24;
+      const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, h, 14), brassMat);
+      valve.position.set(wx, 2.14 + h * 0.5, 0.84 - idx * 0.03);
+      const topBell = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.034, 0.09, 14), brassMat);
+      topBell.position.set(wx, 2.18 + h, 0.84 - idx * 0.03);
+      cab.add(valve, topBell);
+    });
+    const whistlePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 8), copperMat);
+    whistlePipe.rotation.z = 0.65;
+    whistlePipe.position.set(0.14, 2.06, 0.82);
+    cab.add(whistlePipe);
+
+    // Side Blue Water Tanks flanking boiler
+    [-0.82, 0.82].forEach((tx) => {
+      const tank = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 1.85), thomasBlue);
+      tank.position.set(tx, 1.56, 1.22);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.03, 1.86), redStripeMat);
+      trim.position.set(tx, 1.92, 1.22);
+      cab.add(tank, trim);
+    });
+
+    // =========================================================
+    // 2. ENCLOSED CABIN SHELL: ARCHED WOOD CEILING & WINDOWS
+    // =========================================================
+    // Front Bulkhead with Wide Panoramic Stadium Window Cutout (z = +0.24)
+    const frontShape = new THREE.Shape();
+    frontShape.moveTo(-1.18, 0.85);
+    frontShape.lineTo(1.18, 0.85);
+    frontShape.lineTo(1.18, 2.68);
+    frontShape.quadraticCurveTo(0, 3.16, -1.18, 2.68);
+    frontShape.closePath();
+
+    // Panoramic rounded-arch window hole (x in [-0.90, +0.90], y in [1.96, 2.75])
+    const winHole = new THREE.Path();
+    winHole.moveTo(-0.56, 1.96);
+    winHole.lineTo(0.56, 1.96);
+    winHole.quadraticCurveTo(0.92, 1.96, 0.92, 2.34);
+    winHole.quadraticCurveTo(0.92, 2.73, 0.48, 2.75);
+    winHole.quadraticCurveTo(0, 2.79, -0.48, 2.75);
+    winHole.quadraticCurveTo(-0.92, 2.73, -0.92, 2.34);
+    winHole.quadraticCurveTo(-0.92, 1.96, -0.56, 1.96);
+    frontShape.holes.push(winHole);
+
+    const frontGeo = new THREE.ExtrudeGeometry(frontShape, {
+      depth: 0.06,
+      bevelEnabled: true,
+      bevelThickness: 0.01,
+      bevelSize: 0.01,
+      curveSegments: 24
+    });
+    const frontWall = new THREE.Mesh(frontGeo, cabBlueDark);
+    frontWall.position.set(0, 0, 0.22);
+    cab.add(frontWall);
+
+    // Rivets around the upper cab arch!
+    const rivetGeo = new THREE.SphereGeometry(0.016, 8, 8);
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const angle = Math.PI * (0.08 + t * 0.84);
+      const rx = Math.cos(angle) * 1.02;
+      const ry = 2.34 + Math.sin(angle) * 0.50;
+      const rivet = new THREE.Mesh(rivetGeo, cabBlueDark);
+      rivet.position.set(rx, ry, 0.21);
+      cab.add(rivet);
+    }
+
+    // Arched Wooden Plank Ceiling overhead (z = -1.70 .. +0.28)
+    const plankCount = 15;
+    for (let i = 0; i < plankCount; i++) {
+      const u = (i / (plankCount - 1)) * 2 - 1; // -1 .. +1
+      const px = u * 1.14;
+      const py = 2.93 - u * u * 0.24;
+      const tilt = -Math.atan(2 * 0.24 * u);
+      const plank = new THREE.Mesh(
+        new THREE.BoxGeometry(0.175, 0.035, 2.02),
+        i % 2 === 0 ? woodRoofMat : woodRoofAlt
+      );
+      plank.position.set(px, py, -0.72);
+      plank.rotation.z = tilt;
+      cab.add(plank);
+    }
+
+    // Left & Right Blue Cab Side Walls with Twin Brass-Framed Side Windows!
+    const buildSideWall = (xPos) => {
+      const sideShape = new THREE.Shape();
+      // Shape in (z, y) coordinates, then rotated around Y
+      sideShape.moveTo(-1.70, 0.85);
+      sideShape.lineTo(0.24, 0.85);
+      sideShape.lineTo(0.24, 2.70);
+      sideShape.lineTo(-1.70, 2.70);
+      sideShape.closePath();
+
+      // Two side window cutouts: front (-0.48..-0.04) & rear (-1.16..-0.66)
+      [
+        [-0.48, -0.04],
+        [-1.18, -0.66]
+      ].forEach(([z0, z1]) => {
+        const h = new THREE.Path();
+        h.moveTo(z0 + 0.05, 1.76);
+        h.lineTo(z1 - 0.05, 1.76);
+        h.quadraticCurveTo(z1, 1.76, z1, 1.82);
+        h.lineTo(z1, 2.48);
+        h.quadraticCurveTo(z1, 2.54, z1 - 0.05, 2.54);
+        h.lineTo(z0 + 0.05, 2.54);
+        h.quadraticCurveTo(z0, 2.54, z0, 2.48);
+        h.lineTo(z0, 1.82);
+        h.quadraticCurveTo(z0, 1.76, z0 + 0.05, 1.76);
+        sideShape.holes.push(h);
+      });
+
+      const sGeo = new THREE.ExtrudeGeometry(sideShape, { depth: 0.05, bevelEnabled: false });
+      sGeo.rotateY(-Math.PI * 0.5);
+      const wall = new THREE.Mesh(sGeo, cabBlueDark);
+      wall.position.set(xPos > 0 ? xPos : xPos + 0.05, 0, 0);
+      cab.add(wall);
+
+      // Gold-Brass Side Window Frames
+      [
+        [-0.48, -0.04],
+        [-1.18, -0.66]
+      ].forEach(([z0, z1]) => {
+        const cz = (z0 + z1) * 0.5;
+        const w = z1 - z0;
+        const innerX = xPos > 0 ? xPos - 0.055 : xPos + 0.055;
+        const topB = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.045, w + 0.05), brassMat);
+        topB.position.set(innerX, 2.54, cz);
+        const botB = topB.clone();
+        botB.position.y = 1.76;
+        const leftB = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.82, 0.045), brassMat);
+        leftB.position.set(innerX, 2.15, z0);
+        const rightB = leftB.clone();
+        rightB.position.z = z1;
+        cab.add(topB, botB, leftB, rightB);
+      });
+
+      // Side Blue Driver Locker Bench below windows
+      const locker = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.68, 1.90), thomasBlue);
+      locker.position.set(xPos > 0 ? xPos - 0.22 : xPos + 0.22, 1.18, -0.72);
+      cab.add(locker);
+    };
+
+    buildSideWall(-1.18);
+    buildSideWall(1.18);
+
+    // Cab Floor & Rear Coal Bunker Wall
+    const cabFloor = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.08, 1.98), woodRoofAlt);
+    cabFloor.position.set(0, 0.88, -0.72);
+    cab.add(cabFloor);
+
+    const rearWall = new THREE.Mesh(new THREE.BoxGeometry(2.36, 1.92, 0.06), cabBlueDark);
+    rearWall.position.set(0, 1.82, -1.70);
+    cab.add(rearWall);
+
+    // =========================================================
+    // 3. BRASS-RIMMED BOILER BACKHEAD, GAUGES, VALVES & FIREBOX
+    // =========================================================
+    const backheadGroup = new THREE.Group();
+    backheadGroup.position.set(0, 0, 0.19);
+    cab.add(backheadGroup);
+
+    // Curved Royal-Blue Backhead Plate
+    const bhCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.50, 0.08, 32), thomasBlue);
+    bhCylinder.rotation.x = Math.PI * 0.5;
+    bhCylinder.position.set(0, 1.50, 0);
+    const bhLower = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.58, 0.08), thomasBlue);
+    bhLower.position.set(0, 1.21, 0);
+    backheadGroup.add(bhCylinder, bhLower);
+
+    // Thick Riveted Gold-Brass Arch Rim around Backhead
+    const brassArch = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.036, 12, 32, Math.PI), brassMat);
+    brassArch.position.set(0, 1.50, -0.042);
+    backheadGroup.add(brassArch);
+
+    [-0.50, 0.50].forEach((bx) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.58, 12), brassMat);
+      leg.position.set(bx, 1.21, -0.042);
+      backheadGroup.add(leg);
+    });
+
+    // Twin White Steam Pressure & Speed Gauges
+    const dialTex = this._createGaugeDialTexture();
+    const dialMat = new THREE.MeshBasicMaterial({ map: dialTex });
+
+    const buildGauge = (gx, gy) => {
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.014, 10, 24), brassMat);
+      bezel.position.set(gx, gy, -0.048);
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.082, 24), dialMat);
+      face.rotation.y = Math.PI; // Face toward driver (-Z)!
+      face.position.set(gx, gy, -0.052);
+
+      const needlePivot = new THREE.Group();
+      needlePivot.position.set(gx, gy, -0.056);
+      const needle = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.062, 0.006), redStripeMat);
+      needle.position.y = 0.024;
+      needlePivot.add(needle);
+
+      backheadGroup.add(bezel, face, needlePivot);
+      return needlePivot;
+    };
+
+    this.cabinPressureNeedle = buildGauge(-0.22, 1.79);
+    this.cabinSpeedNeedle = buildGauge(0.22, 1.79);
+
+    // Center Brass Regulator Plate + Pivoting Red Handle
+    const regPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 20), brassMat);
+    regPlate.rotation.x = Math.PI * 0.5;
+    regPlate.position.set(0, 1.77, -0.045);
+    backheadGroup.add(regPlate);
+
+    this.cabinRegulatorDial = new THREE.Group();
+    this.cabinRegulatorDial.position.set(0, 1.77, -0.06);
+    const regArm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 10), redStripeMat);
+    regArm.position.y = 0.065;
+    this.cabinRegulatorDial.add(regArm);
+    this.cabinRegulatorDial.rotation.z = -0.55;
+    backheadGroup.add(this.cabinRegulatorDial);
+
+    // Left & Right Red Spoked Handwheel Valves + Curved Copper Pipes
+    [-0.33, 0.33].forEach((vx) => {
+      const wheel = new THREE.Group();
+      wheel.position.set(vx, 1.59, -0.068);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.013, 10, 20), redStripeMat);
+      wheel.add(rim);
+      for (let s = 0; s < 2; s++) {
+        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 8), redStripeMat);
+        spoke.rotation.z = (s * Math.PI) / 2;
+        wheel.add(spoke);
+      }
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), brassMat);
+      wheel.add(hub);
+      backheadGroup.add(wheel);
+
+      // Copper pipe descending alongside firebox
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.46, 10), copperMat);
+      pipe.position.set(vx * 0.88, 1.33, -0.05);
+      pipe.rotation.z = vx > 0 ? 0.14 : -0.14;
+      backheadGroup.add(pipe);
+    });
+
+    // Glowing Cast-Iron Firebox Arch & Animated Flickering Flames!
+    const fbFrame = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.028, 10, 20, Math.PI), ironBlack);
+    fbFrame.position.set(0, 1.30, -0.048);
+    backheadGroup.add(fbFrame);
+
+    [-0.18, 0.18].forEach((fx) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.24, 0.05), ironBlack);
+      post.position.set(fx, 1.18, -0.048);
+      backheadGroup.add(post);
+    });
+
+    const coalChamber = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.33, 0.34),
+      new THREE.MeshBasicMaterial({ color: 0x2a0c04, side: THREE.DoubleSide })
+    );
+    coalChamber.position.set(0, 1.26, -0.044);
+    backheadGroup.add(coalChamber);
+
+    // Layered glowing 3D flames inside firebox
+    const flameColors = [0xff4d00, 0xff8800, 0xffbb22, 0xffee66];
+    for (let i = 0; i < 5; i++) {
+      const fMat = new THREE.MeshBasicMaterial({ color: flameColors[i % flameColors.length] });
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.055 - i * 0.005, 0.19, 8), fMat);
+      cone.position.set((i - 2) * 0.055, 1.21 + (i % 2) * 0.03, -0.052 - i * 0.002);
+      backheadGroup.add(cone);
+      this.cabinFlames.push({ mesh: cone, baseY: cone.position.y, phase: i * 1.35 });
+    }
+
+    // Warm Firebox PointLight illuminating brass gauges & cabin interior
+    this.cabinFireLight = new THREE.PointLight(0xff7b1f, 1.25, 2.8);
+    this.cabinFireLight.position.set(0, 1.36, -0.22);
+    cab.add(this.cabinFireLight);
+
+    // =========================================================
+    // 4. RIGHT-SIDE NOTCHED THROTTLE BOX & GLOVED DRIVER HANDS
+    // =========================================================
+    const quadBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.34), steelMat);
+    quadBox.position.set(0.47, 1.55, -0.10);
+    cab.add(quadBox);
+
+    // Pivoting Throttle & Reverser Levers + Driver's Gloved Striped-Sleeve Hands!
+    this.cabinThrottlePivot = new THREE.Group();
+    this.cabinThrottlePivot.position.set(0.47, 1.57, -0.10);
+    cab.add(this.cabinThrottlePivot);
+
+    // Left Lever (Red vertical grip)
+    const leftStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 8), steelMat);
+    leftStem.position.set(-0.065, 0.10, 0.02);
+    const redGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.12, 12), redStripeMat);
+    redGrip.position.set(-0.065, 0.21, 0.02);
+    this.cabinThrottlePivot.add(leftStem, redGrip);
+
+    // Right Lever (Horizontal wooden bar grip)
+    const rightStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 8), steelMat);
+    rightStem.position.set(0.055, 0.08, -0.02);
+    const woodBar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.15, 12), woodRoofMat);
+    woodBar.rotation.z = Math.PI * 0.5;
+    woodBar.position.set(0.01, 0.17, -0.02);
+    this.cabinThrottlePivot.add(rightStem, woodBar);
+
+    // Gloved Left Hand + Pinstripe Engineer Sleeve gripping the Red Throttle Handle!
+    const buildDriverArm = (handPos, sleevePos, sleeveRot) => {
+      const armGroup = new THREE.Group();
+      const palm = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), gloveMat);
+      palm.scale.set(0.95, 0.85, 1.15);
+      palm.position.copy(handPos);
+
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.06, 12), sleeveMat);
+      cuff.position.copy(handPos).add(new THREE.Vector3(0.03, -0.04, -0.07));
+      cuff.rotation.set(sleeveRot.x, sleeveRot.y, sleeveRot.z);
+
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 0.36, 12), sleeveMat);
+      sleeve.position.copy(sleevePos);
+      sleeve.rotation.set(sleeveRot.x, sleeveRot.y, sleeveRot.z);
+
+      armGroup.add(palm, cuff, sleeve);
+      return armGroup;
+    };
+
+    const driverLeftArm = buildDriverArm(
+      new THREE.Vector3(-0.065, 0.17, -0.01),
+      new THREE.Vector3(0.02, 0.02, -0.20),
+      new THREE.Euler(1.18, 0.32, -0.22)
+    );
+    const driverRightArm = buildDriverArm(
+      new THREE.Vector3(0.065, 0.17, -0.03),
+      new THREE.Vector3(0.18, 0.03, -0.21),
+      new THREE.Euler(1.18, 0.42, -0.35)
+    );
+    this.cabinThrottlePivot.add(driverLeftArm, driverRightArm);
+  }
+
+  setCabinViewMode(enabled) {
+    this.inCabinMode = !!enabled;
+    if (this.exteriorWrapper) {
+      this.exteriorWrapper.visible = !this.inCabinMode;
+    }
+    this.cabinViewGroup.visible = this.inCabinMode;
   }
 
   // Procedurally build an open-top wooden Sodor passenger coach coupled right behind Thomas
@@ -662,6 +1133,18 @@ export class ThomasTrain {
     this.coachBodyPivot.rotation.x = Math.cos((this.distance - 4.0) * 1.8) * 0.005 * speedRatio;
   }
 
+  // Returns world-space Thomas Driver Cabin eye anchor & forward yaw for Sage!
+  getCabinRideAnchors() {
+    this.chassisPivot.updateMatrixWorld(true);
+    const eyeWorld = this.chassisPivot.localToWorld(this.cabinEyeLocal.clone());
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.locoRoot.quaternion).setY(0).normalize();
+    const yaw = Math.atan2(forward.x, forward.z);
+    return {
+      eyeWorld,
+      cabYaw: yaw
+    };
+  }
+
   // Returns world-space boarding seat, camera anchor & handrail targets for Sage
   getCoachRideAnchors() {
     this.coachBodyPivot.updateMatrixWorld(true);
@@ -683,12 +1166,11 @@ export class ThomasTrain {
     };
   }
 
-  // World position to step off cleanly onto platform / ground next to the coach
+  // World position to step off cleanly beside Thomas's cab onto platform / ground
   getExitPosition(world) {
-    this.coachRoot.updateMatrixWorld(true);
-    // Try left (-X) and right (+X) coach steps; pick whichever has higher/safer walkable ground (e.g. Station Platform!)
-    const leftCandidate = this.coachRoot.localToWorld(new THREE.Vector3(-1.95, 0.5, 0));
-    const rightCandidate = this.coachRoot.localToWorld(new THREE.Vector3(1.95, 0.5, 0));
+    this.locoRoot.updateMatrixWorld(true);
+    const leftCandidate = this.locoRoot.localToWorld(new THREE.Vector3(-2.05, 0.5, -0.9));
+    const rightCandidate = this.locoRoot.localToWorld(new THREE.Vector3(2.05, 0.5, -0.9));
 
     const surfL = world.getWalkableSurface(leftCandidate.x, leftCandidate.z, leftCandidate.y + 1.0);
     const surfR = world.getWalkableSurface(rightCandidate.x, rightCandidate.z, rightCandidate.y + 1.0);
@@ -786,9 +1268,36 @@ export class ThomasTrain {
       }
     }
 
+    // Animate 3D Driver Cabin gauges, regulator lever, gloved throttle hands & flickering firebox flames!
+    if (this.inCabinMode) {
+      const speedNorm = Math.min(1, Math.abs(this.speed) / this.maxForwardSpeed);
+      if (this.cabinSpeedNeedle) {
+        this.cabinSpeedNeedle.rotation.z = THREE.MathUtils.lerp(2.1, -2.1, speedNorm);
+      }
+      if (this.cabinPressureNeedle) {
+        this.cabinPressureNeedle.rotation.z = -0.85 + Math.sin(elapsed * 7.5) * 0.06 - Math.abs(this.throttle) * 0.35;
+      }
+      if (this.cabinRegulatorDial) {
+        this.cabinRegulatorDial.rotation.z = -0.55 + this.throttle * 0.95;
+      }
+      if (this.cabinThrottlePivot) {
+        // Push lever + gloved driver hands forward on forward throttle, pull back on reverse!
+        this.cabinThrottlePivot.rotation.x = this.throttle * 0.32;
+      }
+      for (const fl of this.cabinFlames) {
+        const flicker = 0.82 + Math.sin(elapsed * 16.0 + fl.phase) * 0.22 + Math.cos(elapsed * 27.0 + fl.phase) * 0.12;
+        fl.mesh.scale.set(1, flicker + Math.abs(this.throttle) * 0.28, 1);
+      }
+      if (this.cabinFireLight) {
+        this.cabinFireLight.intensity = 1.15 + Math.sin(elapsed * 19.0) * 0.22 + Math.abs(this.throttle) * 0.45;
+      }
+    }
+
     // 3. Dynamic Funnel Smoke & Whistle Steam Emitter
     this.chassisPivot.updateMatrixWorld(true);
-    const funnelWorld = this.chassisPivot.localToWorld(this.funnelLocalPos.clone());
+    const activeFunnel = this.inCabinMode ? this.cabinFunnelLocal : this.funnelLocalPos;
+    const activeWhistle = this.inCabinMode ? this.cabinWhistleLocal : this.whistleLocalPos;
+    const funnelWorld = this.chassisPivot.localToWorld(activeFunnel.clone());
     const locoForward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.locoRoot.quaternion);
 
     const effort = Math.max(0, Math.abs(this.throttle), this.accelSmoothed * 0.22);
@@ -817,7 +1326,7 @@ export class ThomasTrain {
     // Whistle Steam Jet Burst!
     if (this.whistleBurstTimer > 0) {
       this.whistleBurstTimer -= dt;
-      const whistleWorld = this.chassisPivot.localToWorld(this.whistleLocalPos.clone());
+      const whistleWorld = this.chassisPivot.localToWorld(activeWhistle.clone());
       this._spawnSmokePuff(
         whistleWorld,
         new THREE.Vector3((Math.random() - 0.5) * 0.6, 6.2 + Math.random() * 1.6, (Math.random() - 0.5) * 0.6),

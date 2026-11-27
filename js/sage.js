@@ -301,15 +301,20 @@ export class SagePlayer {
   boardTrain(train) {
     this.isBoarded = true;
     this.verticalVel = 0;
-    const anchors = train.getCoachRideAnchors();
-    this.lastCoachYaw = anchors.coachYaw;
-    // Camera default forward is -Z, so add Math.PI to face +Z toward Thomas & coach front handrail!
-    const euler = new THREE.Euler(-0.14, anchors.coachYaw + Math.PI, 0, 'YXZ');
+    train.setCabinViewMode(true);
+    this.bodyRoot.visible = false; // Inside Thomas's cab, cabin throttle arms represent the driver!
+
+    const cab = train.getCabinRideAnchors();
+    this.lastCoachYaw = cab.cabYaw;
+    // Camera default forward is -Z, so add Math.PI to look straight out Thomas's front cab window over boiler & funnel!
+    const euler = new THREE.Euler(-0.11, cab.cabYaw + Math.PI, 0, 'YXZ');
     this.camera.quaternion.setFromEuler(euler);
   }
 
   exitTrain(train, world) {
     this.isBoarded = false;
+    train.setCabinViewMode(false);
+    this.bodyRoot.visible = true;
     const exitPos = train.getExitPosition(world);
     this.position.copy(exitPos);
     this.verticalVel = 0;
@@ -418,14 +423,14 @@ export class SagePlayer {
 
       this._animateWalkingAndJumpingPose();
     } else {
-      // === SEATED ABOARD THOMAS'S OPEN-TOP PASSENGER COACH ===
-      const anchors = train.getCoachRideAnchors();
-      this.position.copy(anchors.seatWorld);
+      // === SEATED INSIDE THOMAS'S FIRST-PERSON DRIVER CABIN ===
+      const cab = train.getCabinRideAnchors();
+      this.position.copy(cab.eyeWorld);
 
-      // Rotate camera yaw smoothly with coach heading around curves while preserving free mouse look!
-      const rawDeltaYaw = anchors.coachYaw - this.lastCoachYaw;
+      // Rotate camera yaw smoothly with Thomas's cab heading around curves while preserving free 360 look!
+      const rawDeltaYaw = cab.cabYaw - this.lastCoachYaw;
       const deltaYaw = Math.atan2(Math.sin(rawDeltaYaw), Math.cos(rawDeltaYaw));
-      this.lastCoachYaw = anchors.coachYaw;
+      this.lastCoachYaw = cab.cabYaw;
       if (Math.abs(deltaYaw) > 0.00001) {
         const camEuler = new THREE.Euler().setFromQuaternion(this.camera.quaternion, 'YXZ');
         camEuler.y += deltaYaw;
@@ -436,20 +441,8 @@ export class SagePlayer {
       this.moveBlend = THREE.MathUtils.lerp(this.moveBlend, 0, Math.min(1, dt * 10));
       this.jumpBlend = THREE.MathUtils.lerp(this.jumpBlend, 0, Math.min(1, dt * 10));
 
-      // Place camera at seated eye height right above the coach seat
-      this.camera.position.set(
-        anchors.seatWorld.x,
-        anchors.seatWorld.y + this.seatedEyeOffset,
-        anchors.seatWorld.z
-      );
-
-      // Orient Sage's seated body with the passenger coach so his legs sit on the bench
-      // and his hands grip the coach's front brass safety handrail!
-      this.bodyRoot.position.set(anchors.seatWorld.x, anchors.floorWorld.y, anchors.seatWorld.z);
-      this.bodyRoot.rotation.set(0, anchors.coachYaw, 0);
-      this.pelvisGroup.position.set(0, 0.34, -0.08);
-
-      this._animateSeatedCoachPose();
+      // Place camera right at the driver's eye position inside Thomas's cab!
+      this.camera.position.copy(cab.eyeWorld);
     }
   }
 

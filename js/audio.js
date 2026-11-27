@@ -91,6 +91,15 @@ export class SoundEngine {
     this.whistleHtmlFallback = new Audio('./whistle.mp3');
     this.whistleHtmlFallback.preload = 'auto';
 
+    // Uploaded Main Menu & Gameplay Background Music (music.mp3)
+    this.bgmAudio = new Audio('./music.mp3');
+    this.bgmAudio.loop = true;
+    this.bgmAudio.preload = 'auto';
+    this.bgmAudio.volume = 0.52;
+    this.musicMuted = false;
+    this.inMenu = true;
+    this._setupAutoMusicStart();
+
     // Pre-decoded British voice buffers + real-time voice amplitude analyser
     this.voiceBuffers = new Map();
     this.voiceGain = null;
@@ -193,6 +202,43 @@ export class SoundEngine {
     // Decode the uploaded whistle.mp3 & British voice clips into Web Audio buffers
     this._loadWhistleBuffer();
     this._preloadVoiceBuffers();
+    this.ensureMusicPlaying();
+  }
+
+  _setupAutoMusicStart() {
+    // Try starting Main Menu music immediately; if browser blocks until first gesture, start on very first touch/click/key!
+    this.ensureMusicPlaying();
+    const unlockMusic = () => {
+      this.ensureMusicPlaying();
+    };
+    window.addEventListener('pointerdown', unlockMusic, { passive: true });
+    window.addEventListener('touchstart', unlockMusic, { passive: true });
+    window.addEventListener('keydown', unlockMusic, { passive: true });
+  }
+
+  ensureMusicPlaying() {
+    if (!this.bgmAudio || this.musicMuted) return;
+    if (this.bgmAudio.paused) {
+      this.bgmAudio.play().catch(() => {
+        // Will automatically start on first user tap/click if autoplay was blocked
+      });
+    }
+  }
+
+  setMenuMode(isMenu) {
+    this.inMenu = isMenu;
+    this.ensureMusicPlaying();
+  }
+
+  toggleMusicMute() {
+    this.musicMuted = !this.musicMuted;
+    if (this.bgmAudio) {
+      this.bgmAudio.muted = this.musicMuted;
+      if (!this.musicMuted) {
+        this.ensureMusicPlaying();
+      }
+    }
+    return this.musicMuted;
   }
 
   async _loadWhistleBuffer() {
@@ -571,6 +617,12 @@ export class SoundEngine {
     if (this.waterGain) {
       const targetWater = Math.max(0, 1 - distToWater / 55) * 0.055;
       this.waterGain.gain.setTargetAtTime(targetWater, this.ctx.currentTime, 0.2);
+    }
+
+    // Smoothly balance background music volume (louder on Main Menu, pleasant in-game, ducked when Thomas speaks!)
+    if (this.bgmAudio && !this.musicMuted) {
+      const targetBgm = this.isSpeaking ? 0.09 : this.inMenu ? 0.52 : 0.25;
+      this.bgmAudio.volume += (targetBgm - this.bgmAudio.volume) * Math.min(1, dt * 6.0);
     }
   }
 }

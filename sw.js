@@ -1,7 +1,7 @@
 // Service Worker for Sage's Sodor Railway Adventure PWA
 // Pre-caches app shell, 3D Thomas GLB, Whistle MP3, all 14 Voice MP3s & caches Three.js CDN modules for full offline play!
 
-const CACHE_NAME = 'sodor-railway-pwa-v2';
+const CACHE_NAME = 'sodor-railway-pwa-v3';
 
 const PRECACHE_ASSETS = [
   './',
@@ -15,6 +15,7 @@ const PRECACHE_ASSETS = [
   './js/audio.js',
   './thomas.glb',
   './whistle.mp3',
+  './music.mp3',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

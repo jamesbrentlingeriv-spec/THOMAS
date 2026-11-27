@@ -13,6 +13,8 @@ const overlay = document.getElementById('overlay');
 const playBtn = document.getElementById('play-btn');
 const installPwaBtn = document.getElementById('install-pwa-btn');
 const iosPwaHint = document.getElementById('ios-pwa-hint');
+const menuMusicBtn = document.getElementById('menu-music-btn');
+const hudMusicBtn = document.getElementById('hud-music-btn');
 const hud = document.getElementById('hud');
 
 const locationNameEl = document.getElementById('location-name');
@@ -84,8 +86,31 @@ let greetedSageOnce = false;
 let lastAnnouncedStop = 'The Tank Depot';
 
 // Pointer Lock (Desktop) + Touch Mode (Mobile) Lifecycle
+function syncMusicButtons() {
+  const label = sound.musicMuted ? 'Music: OFF' : 'Music: ON';
+  if (menuMusicBtn) menuMusicBtn.textContent = label;
+  if (hudMusicBtn) hudMusicBtn.textContent = label;
+}
+
+if (menuMusicBtn) {
+  menuMusicBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sound.toggleMusicMute();
+    syncMusicButtons();
+  });
+}
+if (hudMusicBtn) {
+  hudMusicBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    sound.toggleMusicMute();
+    syncMusicButtons();
+  });
+}
+
 function enterPlayMode() {
   sound.init();
+  sound.setMenuMode(false);
   sage.isActive = true;
   overlay.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -95,18 +120,23 @@ function enterPlayMode() {
     sage.controls.lock();
   }
 
-  // Warm greeting from Thomas to Sage right when entering Sodor!
+  // Warm greeting from Thomas to Sage (if music's own 4-sec spoken intro is currently playing, wait until it finishes!)
   if (!greetedSageOnce) {
     greetedSageOnce = true;
+    let delayMs = 350;
+    if (sound.bgmAudio && !sound.bgmAudio.paused && !sound.musicMuted && sound.bgmAudio.currentTime < 4.1) {
+      delayMs = Math.max(400, (4.3 - sound.bgmAudio.currentTime) * 1000);
+    }
     setTimeout(() => {
       sound.speakLine('hello_how_are_you', { interrupt: false });
-    }, 320);
+    }, delayMs);
   }
 }
 
 function pausePlayMode() {
   sage.isActive = false;
   sage.setJoystick(0, 0);
+  sound.setMenuMode(true);
   overlay.classList.remove('hidden');
 }
 
