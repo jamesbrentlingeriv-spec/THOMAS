@@ -1,0 +1,9 @@
+{
+  "name": "sages-sodor-railway-adventure",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive 3D first-person Sodor railway exploration game for Sage featuring Thomas the Tank Engine, mobile joystick + two-button touch controls, real whistle & voice audio.",
+  "scripts": {
+    "dev": "npx --yes serve . -l 8123"
+  }
+}

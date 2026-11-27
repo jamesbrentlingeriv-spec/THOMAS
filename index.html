@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#124682" />
+  <title>Sage's Sodor Railway Adventure — 3D Exploration</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loading-card">
+      <div class="badge-number">1</div>
+      <h1>Sodor Tank Depot</h1>
+      <p id="loading-status">Steaming up Thomas...</p>
+      <div class="progress-track">
+        <div id="loading-bar" class="progress-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Start / Pause Overlay -->
+  <div id="overlay" class="hidden">
+    <div class="overlay-card">
+      <div class="crest">ISLAND OF SODOR RAILWAYS</div>
+      <h1>Sage's Railway Adventure</h1>
+      <p class="subtitle">Explore the Tank Depot, hop aboard Thomas's open-top coach, and drive around the Island of Sodor!</p>
+
+      <div class="controls-grid">
+        <div class="control-item">
+          <kbd>Joystick</kbd><kbd>WASD</kbd>
+          <span>Walk Around / Drive Train</span>
+        </div>
+        <div class="control-item">
+          <kbd>Swipe</kbd><kbd>Mouse</kbd>
+          <span>Look Around (Look down to see Sage!)</span>
+        </div>
+        <div class="control-item">
+          <kbd>Button A</kbd><kbd>E / Space</kbd>
+          <span>Board, Exit, Pull Switch, or Jump</span>
+        </div>
+        <div class="control-item">
+          <kbd>Button B</kbd><kbd>H / T</kbd>
+          <span>Blow Whistle &amp; Hear Thomas Talk!</span>
+        </div>
+      </div>
+
+      <button id="play-btn" type="button">Tap to Explore Sodor</button>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Left: Location Banner -->
+    <div class="hud-location">
+      <div class="location-tag">CURRENT STOP</div>
+      <div id="location-name" class="location-title">The Tank Depot</div>
+      <div id="location-desc" class="location-sub">Tidmouth Roundhouse &amp; Yard</div>
+    </div>
+
+    <!-- Top Right: Mode Pill & Desktop Mini Hints -->
+    <div class="hud-mode">
+      <span id="player-mode-badge" class="mode-badge on-foot">ON FOOT — SAGE</span>
+      <div class="mini-hints desktop-only">
+        <span><kbd>E</kbd> Interact</span>
+        <span><kbd>T</kbd> Talk</span>
+        <span><kbd>H</kbd> Whistle</span>
+      </div>
+    </div>
+
+    <!-- Top Center: Thomas Voice Speech Bubble -->
+    <div id="thomas-speech" class="thomas-speech hidden">
+      <div class="speech-avatar">1</div>
+      <div class="speech-body">
+        <div class="speech-speaker">THOMAS <span class="voice-bars"><i></i><i></i><i></i></span></div>
+        <div id="thomas-speech-text" class="speech-text">"Hello there, Sage! How are you today?"</div>
+      </div>
+    </div>
+
+    <!-- Center Crosshair -->
+    <div id="reticle" aria-hidden="true"></div>
+
+    <!-- Contextual Interaction Prompt -->
+    <div id="prompt-box" class="prompt-box hidden">
+      <span id="prompt-text">[E] Board Train</span>
+    </div>
+
+    <!-- Center-Bottom Train Throttle & Speedometer (positioned cleanly between Joystick & Two Buttons!) -->
+    <div id="train-hud" class="train-hud hidden">
+      <div class="train-hud-header">
+        <span class="loco-badge">NO. 1 THOMAS</span>
+        <span id="throttle-state" class="throttle-text">COAST / IDLE</span>
+      </div>
+      <div class="gauges-row">
+        <div class="gauge-col">
+          <div class="gauge-label">SPEED</div>
+          <div class="speed-readout"><span id="speed-value">0.0</span> <small>km/h</small></div>
+          <div class="speed-bar-bg">
+            <div id="speed-bar-fill" class="speed-bar-fill"></div>
+          </div>
+        </div>
+        <div class="gauge-col throttle-col">
+          <div class="gauge-label">THROTTLE</div>
+          <div class="throttle-track">
+            <div class="throttle-zero"></div>
+            <div id="throttle-fill" class="throttle-fill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile & Touch Controls: 1 Analog Joystick (Left) + 2 Tactile Buttons (Right) -->
+    <div id="mobile-controls" class="mobile-controls">
+      <!-- Virtual Analog Joystick -->
+      <div id="joystick-zone" class="joystick-zone" aria-label="Movement and Train Throttle Joystick">
+        <div id="joystick-base" class="joystick-base">
+          <div class="joy-arrow up"></div>
+          <div class="joy-arrow down"></div>
+          <div class="joy-arrow left"></div>
+          <div class="joy-arrow right"></div>
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <!-- Two Action Buttons -->
+      <div class="mobile-buttons">
+        <button id="btn-action" class="touch-btn action-btn" type="button" aria-label="Primary Action">
+          <span id="btn-action-main" class="btn-main-label">JUMP</span>
+          <span id="btn-action-sub" class="btn-sub-label">ACTION</span>
+        </button>
+
+        <button id="btn-whistle" class="touch-btn whistle-btn" type="button" aria-label="Whistle and Talk">
+          <span class="btn-main-label">PEEP!</span>
+          <span class="btn-sub-label">WHISTLE &amp; TALK</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Node & Vercel
+node_modules/
+.vercel/
+
+# Duplicate local backup copies (tracked assets are ./thomas.glb and ./whistle.mp3)
+thomas_the_tank_engine_rigged.glb
+voices/thomas-whistle-clear.mp3
