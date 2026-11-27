@@ -4,8 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sage's Train" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#124682" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <title>Sage's Sodor Railway Adventure — 3D Exploration</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
@@ -58,7 +64,11 @@
         </div>
       </div>
 
-      <button id="play-btn" type="button">Tap to Explore Sodor</button>
+      <div class="overlay-actions">
+        <button id="play-btn" type="button">Tap to Explore Sodor</button>
+        <button id="install-pwa-btn" class="install-pwa-btn hidden" type="button">Install App</button>
+      </div>
+      <p id="ios-pwa-hint" class="ios-pwa-hint hidden">On iPhone / iPad: tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong> to install!</p>
     </div>
   </div>
 

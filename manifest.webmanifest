@@ -1,0 +1,33 @@
+{
+  "name": "Sage's Sodor Railway Adventure",
+  "short_name": "Sage's Train",
+  "description": "Interactive 3D Sodor railway exploration game for Sage featuring Thomas the Tank Engine, real whistle, and Thomas voice lines.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#124682",
+  "theme_color": "#124682",
+  "categories": ["games", "kids", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

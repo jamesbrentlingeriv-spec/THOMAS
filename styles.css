@@ -198,6 +198,14 @@ kbd {
   box-shadow: 0 2px 0 #9aaec7;
 }
 
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
 #play-btn {
   cursor: pointer;
   touch-action: manipulation;
@@ -215,6 +223,32 @@ kbd {
 
 #play-btn:active {
   transform: scale(0.96);
+}
+
+.install-pwa-btn {
+  cursor: pointer;
+  touch-action: manipulation;
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: 2px solid var(--sodor-gold);
+  background: linear-gradient(180deg, #2788eb 0%, #15559e 100%);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  box-shadow: 0 6px 18px rgba(18, 75, 140, 0.48);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.install-pwa-btn:active {
+  transform: scale(0.96);
+}
+
+.ios-pwa-hint {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: #ffe89e;
+  line-height: 1.35;
 }
 
 /* HUD */

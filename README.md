@@ -1,6 +1,6 @@
 # Sage's Sodor Railway Adventure
 
-An interactive 3D first-person Three.js railway exploration game built for **Sage** on both **mobile (iPhone / Android / iPad)** and **desktop**, featuring Thomas the Tank Engine (`./thomas.glb`), Thomas's real steam whistle (`./whistle.mp3`), and 14 personalized Thomas voice lines (`./voices/*.mp3`).
+An installable **Progressive Web App (PWA)** 3D first-person Three.js railway exploration game built for **Sage** on **mobile (iPhone / Android / iPad)** and **desktop**, featuring Thomas the Tank Engine (`./thomas.glb`), Thomas's real steam whistle (`./whistle.mp3`), 14 personalized Thomas voice lines (`./voices/*.mp3`), and full **offline support** via Service Worker (`./sw.js`).
 
 ## Controls
 

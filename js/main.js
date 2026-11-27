@@ -11,6 +11,8 @@ const loadingStatus = document.getElementById('loading-status');
 const loadingBar = document.getElementById('loading-bar');
 const overlay = document.getElementById('overlay');
 const playBtn = document.getElementById('play-btn');
+const installPwaBtn = document.getElementById('install-pwa-btn');
+const iosPwaHint = document.getElementById('ios-pwa-hint');
 const hud = document.getElementById('hud');
 
 const locationNameEl = document.getElementById('location-name');
@@ -466,3 +468,49 @@ async function start() {
 }
 
 start();
+
+// =========================================================
+// PROGRESSIVE WEB APP (PWA): SERVICE WORKER & INSTALL PROMPT
+// =========================================================
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('Service Worker registration skipped:', err);
+    });
+  });
+}
+
+let deferredInstallPrompt = null;
+const isStandalone =
+  window.matchMedia('(display-mode: standalone)').matches ||
+  window.navigator.standalone === true;
+
+if (!isStandalone) {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (installPwaBtn) installPwaBtn.classList.remove('hidden');
+  });
+
+  if (installPwaBtn) {
+    installPwaBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      installPwaBtn.classList.add('hidden');
+    });
+  }
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (installPwaBtn) installPwaBtn.classList.add('hidden');
+  });
+
+  // Show Add-to-Home-Screen tip on iOS Safari when not yet installed
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  if (isIOS && iosPwaHint) {
+    iosPwaHint.classList.remove('hidden');
+  }
+}
